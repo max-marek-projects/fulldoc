@@ -14,10 +14,10 @@ lint-fix:
 	uv run fulldoc
 
 req:
-	uv sync
+	uv sync --no-dev
 
 req-dev:
-	uv sync --extra lint,doc
+	uv sync --dev
 
 SPHINXBUILD   = sphinx-build
 SOURCEDIR     = docs
