@@ -60,7 +60,7 @@ class ProjectParser:
 
     @property
     def modules(self) -> list[ModuleParserBasic]:
-        """Get all project modules.
+        """All project modules.
 
         Returns:
             List of all modules in this project.
@@ -109,7 +109,7 @@ class ProjectParser:
 
     @property
     def libraries(self) -> tuple[list[str], list[Distribution]]:
-        """Get libraries used in the whole project.
+        """Libraries used in the whole project.
 
         Returns:
             Two values:
@@ -139,6 +139,6 @@ class ProjectParser:
                 error_level_found = True
             error.show()
         if error_level_found:
-            print(FormatTerminal.color(f"{len(common.errors)} documentation error found", TerminalColors.RED))  # noqa: T201
+            print(FormatTerminal.color(f"{len(common.errors)} documentation error found", TerminalColors.RED))  # ruff: ignore[print]
             sys.exit(1)
-        print(FormatTerminal.color("No issues with documentation found", TerminalColors.GREEN))  # noqa: T201
+        print(FormatTerminal.color("No issues with documentation found", TerminalColors.GREEN))  # ruff: ignore[print]

@@ -65,10 +65,9 @@ class ClassParserBasic(EntityNameParser[ast.ClassDef], ABC):
             raise WrongValueError("Received other node than ast.FunctionDef or ast.AsyncFunctionDef")
         is_static = False
         for decorator in node.decorator_list:
-            if isinstance(decorator, ast.Name):
-                if decorator.id == "staticmethod":
-                    is_static = True
-                    break
+            if isinstance(decorator, ast.Name) and decorator.id == "staticmethod":
+                is_static = True
+                break
         if node.name.startswith("__"):
             self._entities.append(PrivateMethodParser(node, self, is_static=is_static))
             return
