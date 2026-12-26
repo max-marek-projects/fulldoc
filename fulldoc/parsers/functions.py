@@ -196,7 +196,7 @@ class FunctionParserBasic(EntityNameParser[ast.FunctionDef | ast.AsyncFunctionDe
 
     @property
     def arguments(self) -> list[ArgumentData]:
-        """Get function arguments.
+        """Function arguments.
 
         Returns:
             Node for function arguments.
@@ -205,7 +205,7 @@ class FunctionParserBasic(EntityNameParser[ast.FunctionDef | ast.AsyncFunctionDe
 
     @property
     def return_value(self) -> ast.expr | None:
-        """Get current function return value.
+        """Current function return value.
 
         Returns:
             Return value of current function.

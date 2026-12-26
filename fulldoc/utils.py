@@ -2,44 +2,40 @@
 
 from __future__ import annotations
 
-import ast
 import importlib.metadata
 import re
-from abc import ABCMeta
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import ClassVar, TypeVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from .config import EMPTY_CODE, ArgumentTypes, ErrorCodes, ErrorLevels, TerminalColors, TerminalFonts
 
-ClassEntity = TypeVar("ClassEntity")
+if TYPE_CHECKING:
+    import ast
 
 
-class Singleton[ClassEntity](ABCMeta):
-    """Metaclass for creating singleton.
+class Singleton:
+    """Basic singleton instance."""
 
-    Usage:
+    _instances: ClassVar[dict[tuple[type, object], Singleton]] = {}
 
-    class CustomClass(metaclass=Singleton):
-        ...
-
-    Attributes:
-        _instances: created instances for current singleton class for each class-value pair.
-
-    Works only with current class, each child class will be separated singleton.
-    """
-
-    _instances: ClassVar[dict[tuple[Singleton[ClassEntity], object], ClassEntity]] = {}
-
-    def __call__(cls, *args: object, **kwargs: object) -> ClassEntity:
+    def __new__(cls, *args: object, **kwargs: object) -> Self:
         """Get singleton instance or create one.
 
         Returns:
             Class entity created previously or now.
+
+        Raises:
+            TypeError: if wrong saved instance found.
         """
-        if cls not in cls._instances:
-            cls._instances[cls, args[0]] = super().__call__(*args, **kwargs)
-        return cls._instances[cls, args[0]]
+        key = (cls, args[0])
+        instance = cls._instances.get(key)
+        if instance is None:
+            instance = super().__new__(cls)
+            cls._instances[key] = instance
+        if not isinstance(instance, cls):
+            raise TypeError("Invalid singleton instance")
+        return instance
 
 
 PACKAGES = importlib.metadata.packages_distributions()
@@ -65,7 +61,7 @@ class ErrorData:
 
     def show(self) -> None:
         """Print current error information to console."""
-        print(self)  # noqa: T201
+        print(self)  # ruff: ignore[print]
 
     def __repr__(self) -> str:
         """Get error data string representation.

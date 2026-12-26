@@ -64,7 +64,7 @@ class _Patterns:
 
 
 @dataclass
-class DocstringParser(BasicParser[ast.Expr], ABC):
+class DocstringParser(BasicParser[ast.Expr, BasicParser | None], ABC):
     """Parser for any docstring style.
 
     Attributes:

@@ -2,20 +2,22 @@ WORKDIR = .
 
 lint:
 	uv run ruff check $(WORKDIR)
+	uv run ty check  $(WORKDIR)
 	uv run mypy $(WORKDIR)
 	uv run fulldoc
 
 lint-fix:
 	uv run ruff format $(WORKDIR)
 	uv run ruff check --fix $(WORKDIR)
+	uv run ty check  $(WORKDIR)
 	uv run mypy $(WORKDIR)
 	uv run fulldoc
 
 req:
-	uv sync
+	uv sync --no-dev
 
 req-dev:
-	uv sync --extra lint,doc
+	uv sync --dev
 
 SPHINXBUILD   = sphinx-build
 SOURCEDIR     = docs

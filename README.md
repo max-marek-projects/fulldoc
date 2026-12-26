@@ -56,7 +56,7 @@ It is especially useful when you want to enforce documentation for:
 ### Example meanings
 
 | Code     | Meaning                                           |
-|----------|---------------------------------------------------|
+| -------- | ------------------------------------------------- |
 | `D...`   | documentation rule violation                      |
 | `DOC...` | docstring content problem                         |
 | `N...`   | naming or entity classification issue             |
@@ -68,7 +68,7 @@ It is especially useful when you want to enforce documentation for:
 
 ```bash
 pip install fulldoc
-uv add fulldoc --optional lint
+uv add fulldoc
 ```
 
 ## Usage

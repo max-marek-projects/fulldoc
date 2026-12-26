@@ -5,15 +5,18 @@ from __future__ import annotations
 import ast
 import re
 from abc import ABC
-from collections.abc import Iterator
-from importlib.metadata import Distribution
 from pathlib import Path
-from typing import final
+from typing import TYPE_CHECKING, final
 
 from ..config import ErrorCodes, Regexes
 from ..exceptions import WrongValueError
 from .basic import EntityParser
-from .imports import ImportRow
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from importlib.metadata import Distribution
+
+    from .imports import ImportRow
 
 
 class ModuleParserBasic(EntityParser[ast.Module], ABC):
@@ -73,7 +76,7 @@ class ModuleParserBasic(EntityParser[ast.Module], ABC):
 
     @property
     def path(self) -> Path:
-        """Get current module path.
+        """Current module path.
 
         Returns:
             Path of current module.
@@ -98,7 +101,7 @@ class ModuleParserBasic(EntityParser[ast.Module], ABC):
 
     @property
     def name(self) -> str:
-        """Get current module import name.
+        """Current module import name.
 
         Returns:
             Current module name for importlib functions.
@@ -107,7 +110,7 @@ class ModuleParserBasic(EntityParser[ast.Module], ABC):
 
     @property
     def full_name(self) -> str:
-        """Get current module import name.
+        """Current module import name.
 
         Returns:
             Current module name for importlib functions.
@@ -116,7 +119,7 @@ class ModuleParserBasic(EntityParser[ast.Module], ABC):
 
     @property
     def package_name(self) -> str:
-        """Get current module import name.
+        """Current module import name.
 
         Returns:
             Current module name for importlib functions.
@@ -177,7 +180,7 @@ class PackageParserBasic(ModuleParserBasic):
 
     @property
     def full_name(self) -> str:
-        """Get current module import name.
+        """Current module import name.
 
         Returns:
             Current module name for importlib functions.

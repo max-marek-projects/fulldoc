@@ -6,24 +6,25 @@ import ast
 import re
 from abc import ABC, abstractmethod
 from collections import deque
-from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING
 
-from .. import common  # <= here
+from .. import common
 from ..config import ErrorCodes, ErrorLevels
 from ..exceptions import LogicError, WrongValueError
 from ..logger import get_logger
 from ..utils import AttributeData, ErrorData, Singleton
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
     from .docstrings import DocstringParser
     from .imports import ImportRow
     from .modules import ModuleParserBasic
 
 
 @dataclass
-class BasicParser[NodeType: ast.AST](ABC, metaclass=Singleton):
+class BasicParser[NodeType: ast.AST, ParentType: BasicParser | None](ABC, Singleton):
     """Basic item parser.
 
     Attributes:
@@ -32,7 +33,7 @@ class BasicParser[NodeType: ast.AST](ABC, metaclass=Singleton):
     """
 
     data: NodeType
-    parent: BasicParser | None
+    parent: ParentType
 
     @property
     def module(self) -> ModuleParserBasic:
@@ -96,13 +97,10 @@ class BasicParser[NodeType: ast.AST](ABC, metaclass=Singleton):
 
 
 @dataclass
-class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef | ast.Module](BasicParser, ABC):
-    """Parser for any python entity.
-
-    Attributes:
-        data: ast node used to parse current python entity.
-        parent: parent entity for current entity.
-    """
+class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef | ast.Module](
+    BasicParser[EntityData, "EntityParser | None"], ABC
+):
+    """Parser for any python entity."""
 
     @property
     @abstractmethod
@@ -121,9 +119,6 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
     def _naming_convention_regex(self) -> re.Pattern:
         """Pattern used to check naming of current parser."""
         ...
-
-    data: EntityData
-    parent: EntityParser | None
 
     def __post_init__(self) -> None:
         """Initialize python entity parser."""
@@ -146,7 +141,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
 
     @property
     def nodes(self) -> list[ast.stmt]:
-        """Get list of nodes in current entity.
+        """List of nodes in current entity.
 
         Returns:
             ast nodes inside current python entity.
@@ -297,7 +292,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
 
     @property
     def attributes(self) -> list[AttributeData]:
-        """Get list of attributes in current element.
+        """List of attributes in current element.
 
         Returns:
             All attributes of current entity.
@@ -327,7 +322,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
 
     @property
     def full_name(self) -> str:
-        """Get full name for current entity.
+        """Full name for current entity.
 
         Returns:
             current entity name with all its parent entity names joined with dots.
@@ -356,13 +351,9 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
         ...
 
 
-EntityNameData = TypeVar(
-    "EntityNameData",
-    bound=ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef,
-)
-
-
-class EntityNameParser(EntityParser[EntityNameData], ABC):
+class EntityNameParser[EntityNameData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef](
+    EntityParser[EntityNameData], ABC
+):
     """Parser for python entities with name."""
 
     @property

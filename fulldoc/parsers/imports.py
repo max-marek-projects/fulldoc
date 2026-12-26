@@ -23,7 +23,7 @@ type ImportedModuleType = str | tuple[Distribution, ...] | ModuleParserBasic
 
 @final
 @dataclass
-class ImportRow(BasicParser[ast.Import | ast.ImportFrom]):
+class ImportRow(BasicParser[ast.Import | ast.ImportFrom, BasicParser | None]):
     """Import row parser."""
 
     def __post_init__(self) -> None:

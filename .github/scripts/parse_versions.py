@@ -115,10 +115,7 @@ def main() -> None:
         else:
             build_enabled = "true"
     else:
-        if prerelease:
-            build_enabled = "true"
-        else:
-            build_enabled = "false"
+        build_enabled = "true" if prerelease else "false"
     github_output = os.environ.get("GITHUB_OUTPUT")
     if github_output:
         with Path(github_output).open("a") as f:
