@@ -1,5 +1,9 @@
 # fulldoc
 
+[![Documentation Status](https://readthedocs.org/projects/fulldoc/badge/?version=latest)](https://app.readthedocs.org/projects/fulldoc/)
+
+[Documentation](https://fulldoc.readthedocs.io/en/latest/)
+
 `fulldoc` compares Python docstrings with the syntax tree of your project.
 It checks names and documentation for modules, packages, classes, functions
 and methods, including nested, private and protected definitions.
@@ -73,7 +77,7 @@ Removing the `name` entry from `Args` produces `D417`. Removing the entire
   defaults. Omit the receiver of an instance or class method. Variadic
   parameters are optional. If documented, use their names without stars.
 - Use `Attributes` for names declared in the class body. Assignments to
-  `self` inside methods are outside this check. See the [rules](docs/rules.rst)
+  `self` inside methods are outside this check. See the [rules](https://fulldoc.readthedocs.io/en/latest/rules.html)
   for exemptions.
 - Use `Returns` for value returns, `Yields` for generators and `Raises` for
   explicit exceptions. The checker compares exception class names and
@@ -81,14 +85,14 @@ Removing the `name` entry from `Args` produces `D417`. Removing the entire
 
 Google style is the default. Use `--docstring rest` for reStructuredText
 fields or `--docstring numpy` for NumPy sections. The selected style
-applies to the entire run. See the [examples](docs/examples.rst).
+applies to the entire run. See the [examples](https://fulldoc.readthedocs.io/en/latest/examples.html).
 
 ## Results and CI
 
 Diagnostics include severity, rule code, file, line and message. Codes cover
 docstrings (`D`, `DOC`) and naming (`N`). `NONE` marks a diagnostic without
 an assigned code, including attribute and import errors. See the
-[diagnostic reference](docs/status-codes.rst).
+[diagnostic reference](https://fulldoc.readthedocs.io/en/latest/status-codes.html).
 
 After checkout and dependency installation, add a GitHub Actions step.
 
