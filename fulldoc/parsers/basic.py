@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .. import common
-from ..config import ErrorCodes, ErrorLevels
+from ..config import DocstringTypes, ErrorCodes, ErrorLevels
 from ..exceptions import LogicError, WrongValueError
 from ..logger import get_logger
 from ..utils import AttributeData, ErrorData, Singleton
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class BasicParser[NodeType: ast.AST, ParentType: BasicParser | None](ABC, Singleton):
-    """Basic item parser.
+    """Associate an AST node with its parent parser and source module.
 
     Attributes:
         data: ast node used to parse current python entity.
@@ -75,13 +75,13 @@ class BasicParser[NodeType: ast.AST, ParentType: BasicParser | None](ABC, Single
         line_number: int | None = None,
         params: dict[str, object] | None = None,
     ) -> None:
-        """Print error message with link to code line.
+        """Append a diagnostic to the shared list for later reporting.
 
         Args:
-            code: error message for terminal.
+            code: Diagnostic definition with its message template.
             level: error level.
-            line_number: error line number in source code.
-            params: params to fill code message placeholders using format(**params).
+            line_number: Source line, defaulting to the start of this entity.
+            params: Values for named message placeholders.
         """
         common.errors.append(
             ErrorData(self.module.path, line_number or self.start_line_number, level, code, params=params or {})
@@ -128,7 +128,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
         self._attributes: list[AttributeData] = []
 
     def parse(self) -> None:
-        """Parse all nodes."""
+        """Dispatch nodes in this scope, then parse each nested definition separately."""
         self.logger.debug(f"Parsing {self.full_name}")
         node_parsers = self.node_parsers
         for node in self.walk():
@@ -166,7 +166,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
         }
 
     def _parse_class(self, node: ast.AST) -> None:
-        """Parse single node.
+        """Register a public or protected class parser.
 
         Args:
             node: single node.
@@ -184,7 +184,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
         self._entities.append(ClassParser(node, self))
 
     def _parse_function(self, node: ast.AST) -> None:
-        """Parse single node.
+        """Register a synchronous or asynchronous function parser.
 
         Args:
             node: single node.
@@ -202,7 +202,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
         self._entities.append(FunctionParser(node, self))
 
     def _parse_assign(self, node: ast.AST) -> None:
-        """Parse single assign node.
+        """Collect simple name targets from an assignment.
 
         Args:
             node: single node.
@@ -217,7 +217,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
                 self._attributes.append(AttributeData(target.id, None, self.get_source_segment(node.value)))
 
     def _parse_ann_assign(self, node: ast.AST) -> None:
-        """Parse single ast.AnnAssign node.
+        """Record an annotated name and its optional initializer.
 
         Args:
             node: single node.
@@ -237,7 +237,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
             )
 
     def _parse_import(self, node: ast.AST) -> None:
-        """Parse single node.
+        """Record the import in both the current scope and its enclosing module.
 
         Args:
             node: single node.
@@ -258,7 +258,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
         """Docstring parser for current python entity.
 
         Returns:
-            Docstring parser with text data from current class.
+            A parser for the leading string literal, or None if absent.
         """
         from .docstrings import DocstringParser
 
@@ -267,7 +267,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
     def validate_docstring(self, docstring: DocstringParser | None) -> None:
         """Validate current entity docstring.
 
-        Check it exists and is not empty.
+        Report a missing docstring or validate its quoting and content.
 
         Args:
             docstring: docstring parsed for current entity object.
@@ -277,13 +277,19 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
             return
         docstring.validate()
 
-    def check(self) -> None:
-        """Check current docstring and docstrings of each child entity."""
+    def check(self, style: DocstringTypes | None = None) -> None:
+        """Recursively validate names and docstrings in this scope.
+
+        Args:
+            style: Explicit docstring style, or None for automatic detection.
+        """
+        from .docstrings import DocstringParser
+
         self.logger.debug(f"Checking documentation for {self.full_name}")
         self.validate_name()
-        self.validate_docstring(self.docstring)
+        self.validate_docstring(DocstringParser.from_entity(self, style))
         for entity in self._entities:
-            entity.check()
+            entity.check(style)
 
     def validate_name(self) -> None:
         """Validate current entity name by naming conventions."""
@@ -295,15 +301,15 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
         """List of attributes in current element.
 
         Returns:
-            All attributes of current entity.
+            Simple names assigned or annotated in this scope.
         """
         return self._attributes
 
     def walk(self) -> Iterator[ast.AST]:
-        """Walk through all nodes of current entity except for ClassDefs and FunctionDefs.
+        """Walk the body in depth-first order, stopping at nested definitions.
 
         Yields:
-            Each node from current entity.
+            Body nodes including nested class and function definitions, without their descendants.
         """
         todo: deque[ast.AST] = deque(self.nodes)
         while todo:
@@ -347,7 +353,7 @@ class EntityParser[EntityData: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctio
     @property
     @abstractmethod
     def name(self) -> str:
-        """ast.Name of current entity."""
+        """Entity name as a string."""
         ...
 
 
@@ -358,10 +364,10 @@ class EntityNameParser[EntityNameData: ast.ClassDef | ast.FunctionDef | ast.Asyn
 
     @property
     def name(self) -> str:
-        """ast.Name of current entity.
+        """Declared class or function name.
 
         Returns:
-            ast.Name of current entity based on its type.
+            The identifier stored on the definition node.
         """
         return self.data.name
 

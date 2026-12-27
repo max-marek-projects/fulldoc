@@ -1,5 +1,8 @@
 WORKDIR = .
 
+test:
+	uv run pytest --cov=fulldoc --cov-report=term-missing .
+
 lint:
 	uv run ruff check $(WORKDIR)
 	uv run ty check  $(WORKDIR)

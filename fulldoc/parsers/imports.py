@@ -24,7 +24,11 @@ type ImportedModuleType = str | tuple[Distribution, ...] | ModuleParserBasic
 @final
 @dataclass
 class ImportRow(BasicParser[ast.Import | ast.ImportFrom, BasicParser | None]):
-    """Import row parser."""
+    """Resolve one import statement and index its bindings by local name.
+
+    Each imported_items entry pairs a standard library name, distribution
+    tuple or local parser with the original imported member name, if any.
+    """
 
     def __post_init__(self) -> None:
         """Initialize import row parser.
@@ -33,6 +37,7 @@ class ImportRow(BasicParser[ast.Import | ast.ImportFrom, BasicParser | None]):
             WrongValueError: when something other than ast.Import or ast.ImportFrom received.
         """
         self.imported_items: dict[str, tuple[ImportedModuleType, str | None]] = {}
+        self.local_modules: dict[Path, ModuleParserBasic] = {}
         if isinstance(self.data, ast.Import):
             for name_node in self.data.names:
                 self._parse_imported_module(name_node.name, name_node.lineno, as_name=name_node.asname)
@@ -54,12 +59,12 @@ class ImportRow(BasicParser[ast.Import | ast.ImportFrom, BasicParser | None]):
         imported_names: list[tuple[str, str | None]] | None = None,
         as_name: str | None = None,
     ) -> None:
-        """Parse imported module data by it's name.
+        """Resolve a module and record its bindings or a missing-module diagnostic.
 
         Args:
             module_name: imported module name.
             line_number: import node line number in module source code.
-            level: import level (amount of dots at the beginning of it's name).
+            level: Number of leading dots in a relative import.
             imported_names: imported objects from `from ... import ...` statement.
             as_name: replacement name for `import ... as ...` statement.
 
@@ -106,10 +111,15 @@ class ImportRow(BasicParser[ast.Import | ast.ImportFrom, BasicParser | None]):
             self.imported_items[as_name or main_name] = (main_name, None)
             return
         if (module_path := Path(module_spec.origin)).is_relative_to(Path.cwd()):
+            for parent in module_path.relative_to(Path.cwd()).parents:
+                initializer = Path.cwd() / parent / "__init__.py"
+                if parent.parts and initializer != module_path and initializer.is_file():
+                    self.local_modules[initializer] = ModuleParserBasic.determine(initializer)
             module_parser = ModuleParserBasic.determine(module_path)
+            self.local_modules[module_path] = module_parser
             if imported_names:
                 for object_name, local_name in imported_names:
-                    self.imported_items[local_name or object_name] = (module_parser, object_name)
+                    self.imported_items.setdefault(local_name or object_name, (module_parser, object_name))
                 return
             self.imported_items[as_name or main_name] = (module_parser, None)
             return
@@ -123,7 +133,7 @@ class ImportRow(BasicParser[ast.Import | ast.ImportFrom, BasicParser | None]):
             level: relative module level (amount of dots at the beginning of import).
 
         Returns:
-            Module spec if module successfully found.
+            The module specification, or None if the module cannot be located.
         """
         try:
             module_spec = find_spec("." * level + module_name, package=self.module.package_name)

@@ -1,4 +1,4 @@
-"""Common lib variables."""
+"""Diagnostics shared by all parsers for the lifetime of the process."""
 
 from .utils import ErrorData
 

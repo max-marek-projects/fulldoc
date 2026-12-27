@@ -17,36 +17,70 @@ from .parsers.modules import (
     ProtectedModuleParser,
     ProtectedPackageParser,
 )
-from .utils import FormatTerminal
+from .utils import FormatTerminal, Singleton
 
 
 @dataclass
 class ProjectParser:
-    """Module used to parse project data.
+    """Parse a Git project or the local dependencies of an entry file.
+
+    Construct this parser at the repository root. Initialization reads files,
+    resolves imports and collects dependencies before validation starts.
 
     Attributes:
-        docstrings_type: type of docstrings in current module.
+        docstrings_type: Style applied to every checked definition.
+        entry_file: Follow imports from this file, or scan the full Git project when omitted.
     """
 
     docstrings_type: DocstringTypes = DocstringTypes.GOOGLE
+    entry_file: Path | None = None
 
     def __post_init__(self) -> None:
-        """Initialize project parser."""
+        """Read modules, collect dependencies and use the working directory name as the project name."""
+        common.errors.clear()
+        Singleton._instances.clear()
         self.logger = get_logger()
         self._libraries: set[str | Distribution] = set()
         self._modules: list[ModuleParserBasic] = []
-        self.files = self.get_all_files()
-        self._modules = self.get_all_modules()
+        if self.entry_file is None:
+            self.files = self.get_all_files()
+            self._modules = self.get_all_modules()
+            for module in self.modules:
+                module.parse()
+        else:
+            self._modules = self._follow_imports(self.entry_file)
+            self.files = [module.path.relative_to(Path.cwd()) for module in self.modules]
         for module in self.modules:
-            module.parse()
             self._libraries.update(module.libraries)
+        self._parse_errors = common.errors.copy()
         self.name = Path.cwd().name
 
-    def get_all_files(self) -> list[Path]:
-        """Parse all project files.
+    def _follow_imports(self, entry: Path) -> list[ModuleParserBasic]:
+        """Parse only reachable Python files, visiting each path once.
+
+        Args:
+            entry: Source file inside the working directory.
 
         Returns:
-            All files that are in current repository (not gitignored).
+            Reachable parsers in discovery order.
+        """
+        pending = [entry.resolve()]
+        visited: dict[Path, ModuleParserBasic] = {}
+        while pending:
+            path = pending.pop()
+            if path in visited:
+                continue
+            module = ModuleParserBasic.determine(path.relative_to(Path.cwd()))
+            visited[path] = module
+            module.parse()
+            pending.extend(item.path for item in module.imported_modules)
+        return list(visited.values())
+
+    def get_all_files(self) -> list[Path]:
+        """List existing paths reported by Git in sorted order.
+
+        Returns:
+            Tracked paths and untracked paths that Git does not ignore.
         """
         return [
             file_path
@@ -68,10 +102,10 @@ class ProjectParser:
         return self._modules
 
     def get_all_modules(self) -> list[ModuleParserBasic]:
-        """Parse all modules from tree.
+        """Create module and package parsers for discovered Python files.
 
         Returns:
-            List of all python-modules handlers.
+            Parsers for files with the .py suffix, in discovery order.
         """
         modules: list[ModuleParserBasic] = []
         for file in self.files:
@@ -89,32 +123,31 @@ class ProjectParser:
         return modules
 
     def get_not_imported_files(self, main_module: Path) -> list[ModuleParserBasic]:
-        """Get list of not imported modules.
+        """Find project modules outside the recorded local import graph.
 
         Args:
-            main_module: path to main module to search all unused files.
+            main_module: Entry file for traversal. Only imports already recorded by parsers are followed.
 
         Returns:
-            List of modules that were not imported from main module.
+            Project modules not reached directly or transitively from the entry file.
         """
-        next_modules: set[ModuleParserBasic] = {ModuleParser(main_module)}
-        parsed_modules: set[ModuleParserBasic] = set()
-        while next_modules:
-            current_module = next_modules.pop()
-            parsed_modules.add(current_module)
-            for imported_module in current_module.imported_modules:
-                if imported_module not in parsed_modules:
-                    next_modules.add(imported_module)
-        return [module for module in self.modules if module not in parsed_modules]
+        by_path = {module.path: module for module in self.modules}
+        pending = {main_module.absolute()}
+        visited: set[Path] = set()
+        while pending:
+            path = pending.pop()
+            visited.add(path)
+            if path in by_path:
+                pending.update(item.path for item in by_path[path].imported_modules if item.path not in visited)
+        return [module for module in self.modules if module.path not in visited]
 
     @property
     def libraries(self) -> tuple[list[str], list[Distribution]]:
         """Libraries used in the whole project.
 
         Returns:
-            Two values:
-            - list of built-in libraries names;
-            - dict with installed libraries names and distributions.
+            A pair of lists containing sorted standard library names and installed
+            distributions sorted by name.
         """
         builtin_libraries: list[str] = []
         installed_libraries: list[Distribution] = []
@@ -125,14 +158,15 @@ class ProjectParser:
             installed_libraries.append(module)
         return sorted(builtin_libraries), sorted(installed_libraries, key=lambda library: library.name)
 
-    def check(self, all_entities: bool = False) -> None:
-        """Check docstrings.
+    def check(self) -> None:
+        """Validate names and docstrings and print all accumulated diagnostics.
 
-        Args:
-            all_entities: parse all entities (including private and protected).
+        Each run starts with this project's import diagnostics. Any error
+        causes SystemExit with status 1.
         """
+        common.errors[:] = self._parse_errors
         for module in self.modules:
-            module.check()
+            module.check(self.docstrings_type)
         error_level_found = False
         for error in common.errors:
             if error.level == "ERROR":

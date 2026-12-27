@@ -2,7 +2,7 @@
 
 
 class FullDocError(Exception):
-    """Exception used in fulldoc lib."""
+    """Base exception for fulldoc errors."""
 
     pass
 
@@ -14,7 +14,7 @@ class DocstringNotFoundError(FullDocError):
 
 
 class LogicError(FullDocError):
-    """Exception raised when logic error occurs."""
+    """A parser invariant was violated."""
 
     pass
 
@@ -26,7 +26,7 @@ class ModuleNotFoundError(FullDocError):
 
 
 class WrongValueError(FullDocError):
-    """Exception raised when wrong value found."""
+    """A parser received an unexpected value or node type."""
 
     pass
 

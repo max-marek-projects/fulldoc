@@ -1,4 +1,4 @@
-"""Configuration params."""
+"""Configuration constants, naming patterns and diagnostic definitions."""
 
 from enum import Enum, IntEnum, StrEnum
 from logging import CRITICAL, DEBUG, ERROR, INFO, WARNING
@@ -22,8 +22,9 @@ class ErrorLevels(StrEnum):
 
 
 class DocstringTypes(StrEnum):
-    """Possible docstring types."""
+    """Style labels for the project parser preference."""
 
+    NUMPY = "NumPy"
     GOOGLE = "Google"
     RE_STRUCTURED_TEXT = "reStructuredText"
 
@@ -76,7 +77,11 @@ EMPTY_CODE = "NONE"
 
 
 class ErrorCodes(Enum):
-    """Error codes."""
+    """Diagnostic definitions, including reserved rules.
+
+    Each member stores an optional code and a message template.
+    Diagnostics without a code are displayed as NONE.
+    """
 
     # ---------- undocumented public entities ----------
     UNDOCUMENTED_PUBLIC_MODULE = ("D100", "Missing docstring in public module")

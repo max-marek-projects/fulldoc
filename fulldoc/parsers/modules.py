@@ -25,10 +25,12 @@ class ModuleParserBasic(EntityParser[ast.Module], ABC):
     _naming_convention_code = ErrorCodes.INVALID_MODULE_NAME
 
     def __init__(self, data: Path) -> None:
-        """Initialize parser for python module.
+        """Read a Python source file and build its AST.
+
+        File access errors and syntax errors propagate to the caller.
 
         Args:
-            data: path to python module.
+            data: Path to the Python source file.
         """
         self._path = data.absolute()
         self._all_imported_rows: list[ImportRow] = []
@@ -70,9 +72,7 @@ class ModuleParserBasic(EntityParser[ast.Module], ABC):
             Each imported local module.
         """
         for import_row in self._all_imported_rows:
-            for _, (module, _) in import_row.imported_items.items():
-                if isinstance(module, ModuleParserBasic):
-                    yield module
+            yield from import_row.local_modules.values()
 
     @property
     def path(self) -> Path:
@@ -90,7 +90,7 @@ class ModuleParserBasic(EntityParser[ast.Module], ABC):
             other: other module parser.
 
         Returns:
-            True / False whether current path is lower that other's parser path.
+            True if this module path sorts before the other path.
 
         Raises:
             WrongValueError: if other element is not module parser.
@@ -101,28 +101,28 @@ class ModuleParserBasic(EntityParser[ast.Module], ABC):
 
     @property
     def name(self) -> str:
-        """Current module import name.
+        """Module file stem.
 
         Returns:
-            Current module name for importlib functions.
+            The filename without its extension, including __init__ for packages.
         """
         return self.path.stem
 
     @property
     def full_name(self) -> str:
-        """Current module import name.
+        """Dotted module path.
 
         Returns:
-            Current module name for importlib functions.
+            The working-directory-relative path with dots between components and no extension.
         """
         return ".".join([*self.path.relative_to(Path.cwd()).parent.parts, self.path.stem])
 
     @property
     def package_name(self) -> str:
-        """Current module import name.
+        """Containing package path.
 
         Returns:
-            Current module name for importlib functions.
+            Dotted parent directory relative to the working directory, or an empty string at the root.
         """
         return ".".join(self.path.relative_to(Path.cwd()).parent.parts)
 
@@ -180,10 +180,10 @@ class PackageParserBasic(ModuleParserBasic):
 
     @property
     def full_name(self) -> str:
-        """Current module import name.
+        """Dotted package path.
 
         Returns:
-            Current module name for importlib functions.
+            The dotted directory path without the __init__ file stem.
         """
         return ".".join([*self.path.relative_to(Path.cwd()).parent.parts])
 
