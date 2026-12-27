@@ -7,11 +7,11 @@ fulldoc is a strict Python docstring validator for teams that care about complet
 
 It validates:
 
-* full parameter documentation
+* parameter names against callable signatures
 * Attributes sections
 * private and protected entities
-* Google and reStructuredText docstrings
-* internal consistency of structured docstrings
+* return, yield and exception documentation in Google, NumPy and reStructuredText styles
+* naming conventions for modules, classes and callables
 
 .. toctree::
    :maxdepth: 2

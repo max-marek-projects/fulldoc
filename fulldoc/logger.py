@@ -6,10 +6,10 @@ from .config import LoggerConfig, LoggerLevels
 
 
 def get_logger() -> Logger:
-    """Get logger for current project.
+    """Get the shared logger and add an INFO stream handler if it has no handlers.
 
     Returns:
-        logger with desired settings.
+        The named fulldoc logger, preserving any existing handlers.
     """
     logger = getLogger(LoggerConfig.NAME)
     if logger.handlers:

@@ -30,10 +30,12 @@ class FunctionParserBasic(EntityNameParser[ast.FunctionDef | ast.AsyncFunctionDe
         self._parse_arguments()
 
     def validate_docstring(self, docstring: DocstringParser | None) -> None:
-        """Validate function docstring.
+        """Compare documented parameters, returns, yields and raises with the function body.
+
+        Compare distinct exception names, ignoring module prefixes and bare raises.
 
         Args:
-            docstring: parsed for current function docstring.
+            docstring: Parsed function docstring, or None if absent.
         """
         super().validate_docstring(docstring)
         if not docstring:
@@ -65,13 +67,12 @@ class FunctionParserBasic(EntityNameParser[ast.FunctionDef | ast.AsyncFunctionDe
         else:
             if not has_return_statement and not has_yield_statement and docstring.return_value:
                 self.save_error(ErrorCodes.DOCSTRING_EXTRANEOUS_RETURNS)
-        if self._raise_statements and not docstring.raise_data:
-            for raise_statement in self._raise_statements:
-                if exc_name := self._parse_raise_statement(raise_statement):
-                    self.save_error(ErrorCodes.DOCSTRING_MISSING_EXCEPTION, params={"id": exc_name})
-        if not self._raise_statements and docstring.raise_data:
-            for raise_data in docstring.raise_data:
-                self.save_error(ErrorCodes.DOCSTRING_EXTRANEOUS_EXCEPTION, params={"id": raise_data.type})
+        raised = {name for node in self._raise_statements if (name := self._parse_raise_statement(node))}
+        documented = {item.type.rsplit(".", 1)[-1] for item in docstring.raise_data if item.type}
+        for name in sorted(raised - documented):
+            self.save_error(ErrorCodes.DOCSTRING_MISSING_EXCEPTION, params={"id": name})
+        for name in sorted(documented - raised):
+            self.save_error(ErrorCodes.DOCSTRING_EXTRANEOUS_EXCEPTION, params={"id": name})
 
     def _parse_raise_statement(self, raise_statement: ast.Raise) -> str | None:
         """Parse raise statement.
@@ -80,7 +81,7 @@ class FunctionParserBasic(EntityNameParser[ast.FunctionDef | ast.AsyncFunctionDe
             raise_statement: Raise ast node.
 
         Returns:
-            Name of exception class that needs to be documented.
+            The final PascalCase identifier, or None for a bare raise or unrecognized expression.
         """
         exc = raise_statement.exc
         if not exc:
@@ -97,20 +98,18 @@ class FunctionParserBasic(EntityNameParser[ast.FunctionDef | ast.AsyncFunctionDe
         return None
 
     def filter_required_arguments(self, arguments: list[ArgumentData]) -> list[ArgumentData]:
-        """Skip arguments.
-
-        By default no arguments are being skipped.
+        """Select parameters for comparison with documented names.
 
         Args:
             arguments: all arguments of current function.
 
         Returns:
-            Only arguments that are required to be checked.
+            All parameters, including optional variadic parameters.
         """
         return arguments
 
     def _parse_arguments(self) -> None:
-        """Parse current function arguments."""
+        """Collect positional and keyword-only parameters, then any variadic parameters."""
         args_data = self.data.args
         all_positional_args = args_data.posonlyargs + args_data.args
         all_positional_defaults = [None] * (len(all_positional_args) - len(args_data.defaults)) + args_data.defaults
@@ -182,7 +181,7 @@ class FunctionParserBasic(EntityNameParser[ast.FunctionDef | ast.AsyncFunctionDe
         self._yield_statements.append(node)
 
     def _parse_raise(self, node: ast.AST) -> None:
-        """Parse return statement.
+        """Record an explicit raise statement.
 
         Args:
             node: parsed ast node.
@@ -199,16 +198,16 @@ class FunctionParserBasic(EntityNameParser[ast.FunctionDef | ast.AsyncFunctionDe
         """Function arguments.
 
         Returns:
-            Node for function arguments.
+            Parsed parameter records including defaults and parameter kinds.
         """
         return self._arguments
 
     @property
     def return_value(self) -> ast.expr | None:
-        """Current function return value.
+        """Declared return type.
 
         Returns:
-            Return value of current function.
+            The annotation expression, or None if omitted.
         """
         return self.data.returns
 
@@ -240,7 +239,7 @@ class ProtectedFunctionParser(FunctionParserBasic):
 
 @dataclass
 class MethodParserBasic(FunctionParserBasic, ABC):
-    """Class used to parse single method data.
+    """Shared method parser with receiver handling.
 
     Attributes:
         is_static: defines whether current method is static.
@@ -249,22 +248,20 @@ class MethodParserBasic(FunctionParserBasic, ABC):
     is_static: bool = False
 
     def filter_required_arguments(self, arguments: list[ArgumentData]) -> list[ArgumentData]:
-        """Skip arguments from docstring validation.
-
-        Skip first argument from docstring validation.
+        """Exclude the receiver of an instance or class method.
 
         Args:
             arguments: current function arguments data.
 
         Returns:
-            Only arguments that are required to be checked.
+            All parameters for static methods, otherwise all but the first.
         """
         return arguments if self.is_static else arguments[1:]
 
 
 @final
 class MethodParser(MethodParserBasic):
-    """Class used to parse single method data."""
+    """Parser for a public method."""
 
     _missing_docstring_code = ErrorCodes.UNDOCUMENTED_PUBLIC_METHOD
     _naming_convention_regex = re.compile(f"^{Regexes.SNAKE_CASE}$")
@@ -272,7 +269,7 @@ class MethodParser(MethodParserBasic):
 
 @final
 class PrivateMethodParser(MethodParserBasic):
-    """Class used to parse single method data."""
+    """Parser for a private method."""
 
     _missing_docstring_code = ErrorCodes.UNDOCUMENTED_PRIVATE_METHOD
     _naming_convention_regex = re.compile(f"^__{Regexes.SNAKE_CASE}$")
@@ -280,7 +277,7 @@ class PrivateMethodParser(MethodParserBasic):
 
 @final
 class ProtectedMethodParser(MethodParserBasic):
-    """Class used to parse single method data."""
+    """Parser for a protected method."""
 
     _missing_docstring_code = ErrorCodes.UNDOCUMENTED_PROTECTED_METHOD
     _naming_convention_regex = re.compile(f"^_{Regexes.SNAKE_CASE}$")

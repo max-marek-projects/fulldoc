@@ -1,4 +1,4 @@
-"""Additional functionality."""
+"""Utilities for parser caching, diagnostics, naming checks and terminal output."""
 
 from __future__ import annotations
 
@@ -15,18 +15,22 @@ if TYPE_CHECKING:
 
 
 class Singleton:
-    """Basic singleton instance."""
+    """Cache instances by concrete class and first positional argument."""
 
     _instances: ClassVar[dict[tuple[type, object], Singleton]] = {}
 
     def __new__(cls, *args: object, **kwargs: object) -> Self:
-        """Get singleton instance or create one.
+        """Reuse a cached instance or allocate one before initialization.
+
+        Args:
+            args: Positional arguments. The first must be a hashable cache key. Omitting it raises IndexError.
+            kwargs: Keyword arguments ignored when selecting an instance.
 
         Returns:
-            Class entity created previously or now.
+            The instance associated with this class and key.
 
         Raises:
-            TypeError: if wrong saved instance found.
+            TypeError: If the key is unhashable or the cached object has an unexpected type.
         """
         key = (cls, args[0])
         instance = cls._instances.get(key)
@@ -50,7 +54,7 @@ class ErrorData:
         line_number: line number in file with captured error.
         level: error level.
         code: object containing linting error code and message.
-        params: params to fill error message placeholders using format(**params).
+        params: Values for named placeholders in the diagnostic message.
     """
 
     path: Path
@@ -92,9 +96,9 @@ class AttributeData:
     """Parsed attribute data.
 
     Attributes:
-        name: name of current function argument.
-        annotation: argument type annotation parser.
-        value: source code for argument default value.
+        name: Assignment target or parameter name.
+        annotation: Annotation expression, type comment or None.
+        value: Source of the assigned value or parameter default, or an empty string.
     """
 
     name: str
@@ -107,7 +111,7 @@ class ArgumentData(AttributeData):
     """Parsed argument data.
 
     Attributes:
-        kind: attribute kind: general, args, kwargs.
+        kind: Parameter category for ordinary, variadic positional or variadic keyword arguments.
     """
 
     kind: ArgumentTypes = ArgumentTypes.GENERAL
@@ -124,19 +128,19 @@ class Validation:
             value: value to check case.
 
         Returns:
-            True / False whether value is written in proper upper camel case (pascal camel case).
+            True for ASCII letters starting with an uppercase letter and containing a lowercase letter.
         """
         return bool(re.search(r"^([A-Z][a-z]*)+$", value)) and not value.isupper()
 
     @staticmethod
     def check_upper_snake_case(value: str) -> bool:
-        """Check if value if written in upper snake case (SOME_CONSTANT).
+        """Check whether the value is written in upper snake case (SOME_CONSTANT).
 
         Args:
             value: value to check case.
 
         Returns:
-            True / False whether value is written in proper upper snake case.
+            True for groups of uppercase ASCII letters separated by single underscores.
         """
         return bool(re.search(r"^[A-Z]+(_[A-Z]+)*$", value))
 
@@ -161,7 +165,7 @@ class FormatTerminal:
 
     @classmethod
     def color(cls, value: object, color: TerminalColors) -> str:
-        """Make bold desired color in terminal.
+        """Wrap the value in an ANSI color sequence and a reset sequence.
 
         Args:
             value: object to print with desired color in terminal.

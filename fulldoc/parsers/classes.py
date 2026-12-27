@@ -19,10 +19,13 @@ class ClassParserBasic(EntityNameParser[ast.ClassDef], ABC):
     _naming_convention_code = ErrorCodes.INVALID_CLASS_NAME
 
     def validate_docstring(self, docstring: DocstringParser | None) -> None:
-        """Validate class docstring.
+        """Compare documented attributes with names declared in the class body.
+
+        Missing entries are allowed for constants, non-public names, direct
+        TypedDict fields and annotations of the form InitVar[T].
 
         Args:
-            docstring: parsed for class docstring.
+            docstring: Parsed class docstring, or None if absent.
         """
         super().validate_docstring(docstring)
         if not docstring:
@@ -47,7 +50,7 @@ class ClassParserBasic(EntityNameParser[ast.ClassDef], ABC):
             self.save_error(ErrorCodes.DOCSTRING_EXTRANEOUS_ATTRIBUTE, params={"id": left_attr_name})
 
     def _parse_function(self, node: ast.AST) -> None:
-        """Parse function node in class.
+        """Register a method by visibility and detect a bare @staticmethod decorator.
 
         Args:
             node: parsed ast node.
@@ -77,7 +80,7 @@ class ClassParserBasic(EntityNameParser[ast.ClassDef], ABC):
         self._entities.append(MethodParser(node, self, is_static=is_static))
 
     def _parse_class(self, node: ast.AST) -> None:
-        """Parse single node.
+        """Register a nested class parser based on leading underscores.
 
         Args:
             node: single node.
@@ -97,10 +100,10 @@ class ClassParserBasic(EntityNameParser[ast.ClassDef], ABC):
 
     @property
     def is_typeddict(self) -> bool:
-        """Check if current class is typeddict definition.
+        """Check for a direct TypedDict base.
 
         Returns:
-            True if it is typeddict definition.
+            True if a base is named TypedDict or ends in .TypedDict.
         """
         for base in self.data.bases:
             if isinstance(base, ast.Name) and base.id == "TypedDict":
@@ -128,7 +131,7 @@ class ProtectedClassParser(ClassParserBasic):
 
 @final
 class NestedClassParser(ClassParserBasic):
-    """Parser for nested class."""
+    """Parser for a public nested class."""
 
     _missing_docstring_code = ErrorCodes.UNDOCUMENTED_PUBLIC_NESTED_CLASS
     _naming_convention_regex = re.compile(f"^{Regexes.UPPER_CAMEL_CASE}$")
@@ -136,7 +139,7 @@ class NestedClassParser(ClassParserBasic):
 
 @final
 class PrivateNestedClassParser(ClassParserBasic):
-    """Parser for nested class."""
+    """Parser for a private nested class."""
 
     _missing_docstring_code = ErrorCodes.UNDOCUMENTED_PRIVATE_NESTED_CLASS
     _naming_convention_regex = re.compile(f"^__{Regexes.UPPER_CAMEL_CASE}")
@@ -144,7 +147,7 @@ class PrivateNestedClassParser(ClassParserBasic):
 
 @final
 class ProtectedNestedClassParser(ClassParserBasic):
-    """Parser for nested class."""
+    """Parser for a protected nested class."""
 
     _missing_docstring_code = ErrorCodes.UNDOCUMENTED_PROTECTED_NESTED_CLASS
     _naming_convention_regex = re.compile(f"^_{Regexes.UPPER_CAMEL_CASE}")

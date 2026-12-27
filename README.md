@@ -1,92 +1,105 @@
 # fulldoc
 
-`fulldoc` is a Python docstring content checker focused on completeness and consistency.
+`fulldoc` compares Python docstrings with the syntax tree of your project.
+It checks names and documentation for modules, packages, classes, functions
+and methods, including nested, private and protected definitions.
 
-It validates that docstrings are not only present, but also contain the required structured content for your public and internal API.
+## Installation and first run
 
-## What it checks
-
-`fulldoc` enforces:
-
-- full argument documentation for all callable parameters, even when no `Args` / `Attributes` section is present
-- `Attributes` section validation for classes and data containers
-- docstrings for private and protected entities, so internal APIs are documented for other developers
-
-## Supported docstring styles
-
-- `Google`
-- `reStructuredText`
-
-## What makes `fulldoc` different
-
-Most docstring tools only check whether a docstring exists.
-
-`fulldoc` checks whether the docstring is actually complete.
-
-That includes:
-
-- required parameter descriptions
-- attribute documentation
-- internal API documentation
-- consistent parsing of common docstring formats
-
-## Requirements
-
-`fulldoc` is designed for Python projects that want stricter documentation standards.
-
-It is especially useful when you want to enforce documentation for:
-
-- public functions and classes
-- protected members
-- private members
-- dataclasses and other attribute-heavy classes
-- library code maintained by multiple developers
-
-## Status codes
-
-`fulldoc` reports findings using status codes.
-
-### Main status groups
-
-- `D` — docstring structure or content issue
-- `DOC` — missing, incomplete, or invalid documentation
-- `N` — naming or entity-related issue
-- `F` — parser or formatting support code used for internal parsing only
-
-### Example meanings
-
-| Code     | Meaning                                           |
-| -------- | ------------------------------------------------- |
-| `D...`   | documentation rule violation                      |
-| `DOC...` | docstring content problem                         |
-| `N...`   | naming or entity classification issue             |
-| `F...`   | parsing helper / internal formatting-related code |
-
-> Exact code meanings depend on the rule set configured in your project.
-
-## Installation
+Use Python 3.12 or later and Git. From the repository root, install the
+project's dependencies and run the checker in the same environment.
 
 ```bash
 pip install fulldoc
 uv add fulldoc
-```
-
-## Usage
-
-Run `fulldoc` against your project source tree from the root directory:
-
-```bash
 fulldoc
 ```
 
-Or integrate it into your CI pipeline:
+With uv, use `uv add --dev fulldoc` and `uv run fulldoc`.
 
-```yml
+By default, the checker scans tracked Python files and untracked Python
+files that Git does not ignore. Use `--entry` (`-e`) to check only the
+specified file and its direct and transitive local imports. Both modes
+check internal definitions. Resolving imports can load parent packages,
+so run the checker on trusted projects.
+
+```bash
+fulldoc --entry app.py
+fulldoc --docstring numpy
+```
+
+## Example
+
+Leave a blank line after the summary and indent Google-style entries.
+
+```python
+"""Small examples of documented Python definitions."""
+
+
+class User:
+    """User profile.
+
+    Attributes:
+        name: Display name.
+    """
+
+    name: str
+
+
+def initials(name: str) -> str:
+    """Extract the first letter of each word.
+
+    Args:
+        name: Display name with words separated by whitespace.
+
+    Returns:
+        Uppercase initials in word order.
+
+    Raises:
+        ValueError: If the name contains no words.
+    """
+    if not name.strip():
+        raise ValueError("Empty name")
+    return "".join(word[0].upper() for word in name.split())
+```
+
+Removing the `name` entry from `Args` produces `D417`. Removing the entire
+`Returns` section produces `DOC201`.
+
+## Rules
+
+- Use nonempty docstrings enclosed in triple double quotes.
+- Document positional and keyword-only parameters, including those with
+  defaults. Omit the receiver of an instance or class method. Variadic
+  parameters are optional. If documented, use their names without stars.
+- Use `Attributes` for names declared in the class body. Assignments to
+  `self` inside methods are outside this check. See the [rules](docs/rules.rst)
+  for exemptions.
+- Use `Returns` for value returns, `Yields` for generators and `Raises` for
+  explicit exceptions. The checker compares exception class names and
+  reports missing or extra entries. It does not evaluate prose quality.
+
+Google style is the default. Use `--docstring rest` for reStructuredText
+fields or `--docstring numpy` for NumPy sections. The selected style
+applies to the entire run. See the [examples](docs/examples.rst).
+
+## Results and CI
+
+Diagnostics include severity, rule code, file, line and message. Codes cover
+docstrings (`D`, `DOC`) and naming (`N`). `NONE` marks a diagnostic without
+an assigned code, including attribute and import errors. See the
+[diagnostic reference](docs/status-codes.rst).
+
+After checkout and dependency installation, add a GitHub Actions step.
+
+```yaml
 - name: Check docstrings
   run: fulldoc
 ```
 
-Or you can help debug library errors running it from python file:
+A completed check exits with status 0 on success or 1 for validation errors.
+
+## Python API
 
 ```python
 from fulldoc import ProjectParser
@@ -94,63 +107,11 @@ from fulldoc import ProjectParser
 ProjectParser().check()
 ```
 
-## Rules enforced by `fulldoc`
-
-### Arguments
-
-All callable arguments must be documented.
-
-This includes cases where:
-
-- the docstring has no `Args` / `Attributes` section
-- the section exists but is incomplete
-- some parameters are documented and others are missing
-
-### Attributes
-
-Class attributes are checked against the docstring `Attributes` section.
-
-`fulldoc` can detect missing documentation for class state and related fields.
-
-### Private and protected members
-
-`fulldoc` can require docstrings for internal APIs such as:
-
-- protected members like `_name`
-- private members like `__name`
-
-This helps teams keep internal code understandable and maintainable.
-
-## Examples
-
-### Google style
-
-```python
-def add_user(name: str, age: int) -> None:
-    """Add a user.
-
-    Args:
-        name: User name.
-        age: User age.
-    """
-```
-
-### reStructuredText style
-
-```python
-def add_user(name: str, age: int) -> None:
-    """Add a user.
-
-    :param name: User name.
-    :param age: User age.
-    """
-```
-
-## Notes
-
-- `fulldoc` is strict by design.
-- It is intended for teams that want documentation quality checks, not just docstring presence checks.
-- Internal and protected code can be included in the documentation policy.
+The Python API scans the full Git project by default. Pass
+`entry_file=Path("main.py")` from `pathlib` to follow imports instead.
+Construction parses files. Each `check()` starts with the project's import
+diagnostics and raises `SystemExit(1)` on errors. Construct a new parser
+after editing source files.
 
 ## License
 

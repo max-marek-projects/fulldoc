@@ -1,4 +1,4 @@
-"""Run current script in debug mode."""
+"""Run the project checker directly for use with a debugger."""
 
 from fulldoc import ProjectParser
 

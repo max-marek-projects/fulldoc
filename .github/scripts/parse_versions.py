@@ -12,7 +12,7 @@ from pathlib import Path
 
 @dataclass
 class PyVersion:
-    """Class for python version data storing.
+    """Major and minor components of a Python version.
 
     Attributes:
         major: major python version.
@@ -24,13 +24,13 @@ class PyVersion:
 
 
 class TomlParser:
-    """Class for toml file handling."""
+    """Read package and Python versions for the GitHub Actions build matrix."""
 
     def __init__(self, path: str) -> None:
-        """Load toml from current directory.
+        """Load project metadata and compute the Python version list.
 
         Args:
-            path: path to toml file.
+            path: Path to the TOML file. A missing file exits the process with status 1.
         """
         pyproject_path = Path(path)
         if not pyproject_path.exists():
@@ -56,7 +56,11 @@ class TomlParser:
         raise KeyError("Version not found in pyproject.toml")
 
     def parse_python_versions(self) -> None:
-        """Parse requires-python param from toml file.
+        """Expand the project or Poetry Python constraint into minor versions.
+
+        Accept a >= or ~= lower bound and an optional < or <= upper bound.
+        Both upper bound forms include the final minor version. Without an
+        upper bound, only the minimum version is listed.
 
         Raises:
             KeyError: if python version is not present in pyproject.toml.
@@ -99,13 +103,16 @@ class TomlParser:
         """Check if library version has test version markers (a, b, rc, dev).
 
         Returns:
-            True if current library version if prerelease.
+            True if the version contains any of the marker strings.
         """
         return bool(re.search(r"(a|b|rc|dev)", self.library_version))
 
 
 def main() -> None:
-    """Parse toml and validate values."""
+    """Write versions and build eligibility to GITHUB_OUTPUT when configured.
+
+    Exit with status 1 for a prerelease on main or a missing project file.
+    """
     toml_parser = TomlParser("pyproject.toml")
     branch = os.environ.get("GITHUB_REF_NAME", "")
     prerelease = toml_parser.is_prerelease

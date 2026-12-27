@@ -1,4 +1,4 @@
-"""Project for docstrings check."""
+"""Public API and command-line entry point for checking Python docstrings."""
 
 from .project import ProjectParser
 from .script import fulldoc
